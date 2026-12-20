@@ -1,29 +1,33 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import { Link } from "react-router-dom";
-
-import axios from "axios";
-
 import GeneralContext from "./GeneralContext";
-
+import { api } from "../auth";
 import "./BuyActionWindow.css";
 
 const BuyActionWindow = ({ uid }) => {
+  const { closeBuyWindow } = useContext(GeneralContext);
   const [stockQuantity, setStockQuantity] = useState(1);
   const [stockPrice, setStockPrice] = useState(0.0);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleBuyClick = () => {
-    axios.post("http://localhost:3002/newOrder", {
-      name: uid,
-      qty: stockQuantity,
-      price: stockPrice,
-      mode: "BUY",
-    });
-
-    GeneralContext.closeBuyWindow();
+  const handleBuyClick = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await api.post("/newOrder", {
+        name: uid,
+        qty: stockQuantity,
+        price: stockPrice,
+        mode: "BUY",
+      });
+      closeBuyWindow();
+    } catch (error) {
+      setSubmitting(false);
+    }
   };
 
   const handleCancelClick = () => {
-    GeneralContext.closeBuyWindow();
+    closeBuyWindow();
   };
 
   return (
@@ -58,7 +62,7 @@ const BuyActionWindow = ({ uid }) => {
         <span>Margin required ₹140.65</span>
         <div>
           <Link className="btn btn-blue" onClick={handleBuyClick}>
-            Buy
+            {submitting ? "Buying..." : "Buy"}
           </Link>
           <Link to="" className="btn btn-grey" onClick={handleCancelClick}>
             Cancel

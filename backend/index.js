@@ -1,52 +1,80 @@
 require("dotenv").config();
+
 const dns = require("dns");
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const app = express();
 const cookieParser = require("cookie-parser");
-const bodyParser = require("body-parser");
 
 const authRoute = require("./Routes/AuthRoute");
+const { authenticateToken } = require("./Middlewares/AuthMiddleware");
 const { PositionsModel } = require("./model/positionsModel");
 const { HoldingsModel } = require("./model/HoldingsModel");
+const { OrdersModel } = require("./model/ordersModel");
+const { defaultHoldings, defaultPositions } = require("./seedData");
 
+const app = express();
 const PORT = process.env.PORT || 3002;
 const url = process.env.MONGO_URL;
 
-mongoose
-  .connect(url)
-  .then(() => console.log("MongoDB is  connected successfully"))
-  .catch((err) => console.error(err));
-
-  app.listen(PORT, () => {
-  console.log(`Server is listening on port ${PORT}`);
-});
-
-
 app.use(
   cors({
-    origin: ["http://localhost:3000"],
+    origin: ["http://localhost:3000", "http://localhost:3001"],
     methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
   })
 );
 app.use(cookieParser());
-app.use(bodyParser.json());
 app.use(express.json());
 
 app.use("/", authRoute);
 
-app.get('/allHoldings', async(req,res)=>{
-  let allHoldings = await HoldingsModel.find({});
+app.get("/allHoldings", authenticateToken, async (req, res) => {
+  const allHoldings = await HoldingsModel.find({});
   res.json(allHoldings);
 });
 
-app.get('/allPositions', async(req,res)=>{
-  let allPositions = await PositionsModel.find({});
+app.get("/allPositions", authenticateToken, async (req, res) => {
+  const allPositions = await PositionsModel.find({});
   res.json(allPositions);
 });
 
+app.get("/allOrders", authenticateToken, async (req, res) => {
+  const allOrders = await OrdersModel.find({ userId: String(req.user._id) });
+  res.json(allOrders);
+});
 
+app.post("/newOrder", authenticateToken, async (req, res) => {
+  const { name, qty, price, mode } = req.body;
+  const order = await OrdersModel.create({
+    name,
+    qty,
+    price,
+    mode,
+    userId: String(req.user._id),
+  });
+  res.status(201).json(order);
+});
+
+const seedMarketData = async () => {
+  if ((await HoldingsModel.countDocuments()) === 0) {
+    await HoldingsModel.insertMany(defaultHoldings);
+  }
+  if ((await PositionsModel.countDocuments()) === 0) {
+    await PositionsModel.insertMany(defaultPositions);
+  }
+};
+
+mongoose
+  .connect(url)
+  .then(async () => {
+    console.log("MongoDB is connected successfully");
+    await seedMarketData();
+    app.listen(PORT, () => {
+      console.log(`Server is listening on port ${PORT}`);
+    });
+  })
+  .catch((err) => console.error(err));

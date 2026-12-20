@@ -2,11 +2,12 @@ const User = require("../model/UserModel");
 const { createSecretToken } = require("../Util/SecretToken");
 const bcrypt = require("bcryptjs");
 
+const isProduction = process.env.NODE_ENV === "production";
+
 const cookieOptions = {
   httpOnly: true,
-  sameSite: "lax",
-  secure: false,
-  maxAge: 3 * 24 * 60 * 60 * 1000,
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
 };
 
 const publicUser = (user) => ({
@@ -74,6 +75,10 @@ module.exports.Login = async (req, res) => {
 };
 
 module.exports.Logout = (req, res) => {
-  res.clearCookie("token");
+  res.clearCookie("token", {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
+});
   return res.json({ message: "Logged out successfully", success: true });
 };

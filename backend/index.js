@@ -1,7 +1,9 @@
 require("dotenv").config();
 
-const dns = require("dns");
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
+if (process.env.NODE_ENV !== "production") {
+  const dns = require("dns");
+  dns.setServers(["8.8.8.8", "8.8.4.4"]);
+}
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -19,16 +21,31 @@ const app = express();
 const PORT = process.env.PORT || 3002;
 const url = process.env.MONGO_URL;
 
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.DASHBOARD_URL,
+  ...(process.env.NODE_ENV !== "production"
+    ? ["http://localhost:3000", "http://localhost:3001"]
+    : []),
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: ["http://localhost:3000", "http://localhost:3001"],
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
   })
 );
 app.use(cookieParser());
 app.use(express.json());
+
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Zerodha Backend is running successfully",
+  });
+});
 
 app.use("/", authRoute);
 
@@ -73,7 +90,7 @@ mongoose
   .then(async () => {
     console.log("MongoDB is connected successfully");
     await seedMarketData();
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server is listening on port ${PORT}`);
     });
   })
